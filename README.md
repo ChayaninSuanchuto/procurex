@@ -12,6 +12,7 @@ cp .env.example .env
 docker compose up -d --wait
 uv sync
 uv run alembic upgrade head
+uv run python -m procurex.data --seed 42   # replaces all data
 uv run pytest
 ```
 
@@ -19,10 +20,16 @@ uv run pytest
 
 | Path | Contents |
 |---|---|
-| `src/procurex/` | Application code: settings and database models |
+| `src/procurex/` | Application code: settings, database models, data generator and loader |
 | `migrations/` | Alembic migrations: tables, indexes, database roles |
 | `tests/` | Tests; they create and drop their own `procurex_test` database |
 | `docs/` | Plan, decision records, AI usage log |
+
+## Data
+
+About 10,000 synthetic purchase orders over 24 months, about 3% of them anomalous. The generator also
+injects dirty rows; the loader prints what it fixed or rejected and why.
+See [docs/decisions/0002-synthetic-data.md](docs/decisions/0002-synthetic-data.md).
 
 ## Database roles
 
