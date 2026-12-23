@@ -1,6 +1,9 @@
 """The two LLM providers behind agent.Provider. Model names come from Settings."""
 
+from functools import lru_cache
+
 import anthropic
+import httpx
 import ollama
 
 from procurex.agent import Provider, ProviderError, Reply, ToolCall
@@ -9,6 +12,17 @@ from procurex.config import Settings
 # Ollama defaults to 4k tokens below 24 GB, too small for the schema and tool results.
 OLLAMA_NUM_CTX = 8192
 TIMEOUT_S = 300
+
+
+def _ollama_tool(tool: dict) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": tool["name"],
+            "description": tool["description"],
+            "parameters": tool["input_schema"],
+        },
+    }
 
 
 class OllamaProvider:
@@ -21,22 +35,12 @@ class OllamaProvider:
             response = self.client.chat(
                 model=self.model,
                 messages=[{"role": "system", "content": system}, *messages],
-                tools=[
-                    {
-                        "type": "function",
-                        "function": {
-                            "name": tool["name"],
-                            "description": tool["description"],
-                            "parameters": tool["input_schema"],
-                        },
-                    }
-                    for tool in tools
-                ],
+                tools=[_ollama_tool(tool) for tool in tools],
                 think=False,
                 options={"temperature": 0, "num_ctx": OLLAMA_NUM_CTX},
             )
-        # ConnectionError: server not running; ResponseError: e.g. model not pulled.
-        except (ConnectionError, ollama.ResponseError, ollama.RequestError) as error:
+        # Server not running, model not pulled, or no answer within TIMEOUT_S.
+        except (ConnectionError, ollama.ResponseError, httpx.HTTPError) as error:
             raise ProviderError(f"Ollama: {error}") from error
         message = response.message
         calls = [
@@ -98,6 +102,7 @@ class ClaudeProvider:
         return [{"role": "user", "content": content}]
 
 
+@lru_cache
 def get_provider() -> Provider:
     settings = Settings()
     if settings.llm_provider == "claude":
