@@ -44,19 +44,8 @@ See [docs/decisions/0004-agent-loop.md](docs/decisions/0004-agent-loop.md).
 The MCP server gives Claude Code three tools: `list_schema`, `run_sql` and `get_anomalies`.
 They go through the same SQL guard and read-only role as the chat. Ollama is not needed.
 
-Set up the database first (see "Run locally"), then save this as `.mcp.json` in the repository root.
-It holds no secrets; the server reads `.env`.
-
-```json
-{
-  "mcpServers": {
-    "procurex": {
-      "command": "uv",
-      "args": ["run", "--directory", "${CLAUDE_PROJECT_DIR:-.}", "python", "-m", "procurex.mcp_server"]
-    }
-  }
-}
-```
+Set up the database first (see "Run locally"). The repository's [.mcp.json](.mcp.json) already
+registers the server. It holds no secrets; the server reads `.env`.
 
 Run `claude` in the repository root, approve the `procurex` server when asked, check it with `/mcp`,
 then ask for example "Using procurex, which 5 orders look most suspicious, and why?".
