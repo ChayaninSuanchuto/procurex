@@ -1,0 +1,7 @@
+# Keep secrets and local files out of the build context.
+.env
+.git
+.claude
+.venv
+**/__pycache__
+models

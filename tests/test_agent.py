@@ -120,3 +120,18 @@ def test_an_ollama_timeout_is_a_provider_error(monkeypatch):
     monkeypatch.setattr(provider.client, "chat", too_slow)
     with pytest.raises(agent.ProviderError, match="too slow"):
         provider.chat("", [], [])
+
+
+def test_spend_endpoint(client):
+    response = client.get("/spend", params={"by": "month", "start": "2025-01-01"})
+    assert response.json() == {
+        "columns": ["month", "spend"],
+        "rows": [],
+        "truncated": False,
+    }
+    assert client.get("/spend", params={"by": "password"}).status_code == 422
+
+
+def test_anomalies_endpoint(client):
+    assert client.get("/anomalies").json()["columns"][0] == "po_id"
+    assert client.get("/anomalies", params={"limit": 501}).status_code == 422
