@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      OWNER_DATABASE_URL: postgresql+psycopg://procurex:owner_ci@localhost:5432/procurex
+      READONLY_DATABASE_URL: postgresql+psycopg://procurex_agent:readonly_ci@localhost:5432/procurex
+    services:
+      db:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: procurex
+          POSTGRES_PASSWORD: owner_ci
+          POSTGRES_DB: procurex
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U procurex" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pytest

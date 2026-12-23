@@ -1,0 +1,39 @@
+# ProcureX
+
+Ask questions about procurement data in natural language. Work in progress; see [docs/plan.md](docs/plan.md).
+All data is synthetic.
+
+## Run locally
+
+Needs Docker and [uv](https://docs.astral.sh/uv/).
+
+```bash
+cp .env.example .env
+docker compose up -d --wait
+uv sync
+uv run alembic upgrade head
+uv run pytest
+```
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/procurex/` | Application code: settings and database models |
+| `migrations/` | Alembic migrations: tables, indexes, database roles |
+| `tests/` | Tests; they create and drop their own `procurex_test` database |
+| `docs/` | Plan, decision records, AI usage log |
+
+## Database roles
+
+| Role | Setting | Used by | Access |
+|---|---|---|---|
+| `procurex` | `OWNER_DATABASE_URL` | migrations, offline jobs | owns the database |
+| `procurex_agent` | `READONLY_DATABASE_URL` | API, agent, MCP server | `SELECT` on schema `procurement` only |
+
+See [docs/decisions/0001-read-only-role.md](docs/decisions/0001-read-only-role.md).
+
+## Troubleshooting
+
+**Port 5432 is already in use.** Stop the other Postgres, or change the mapping in `docker-compose.yml`
+to `127.0.0.1:5433:5432` and use port 5433 in both URLs in `.env`.
