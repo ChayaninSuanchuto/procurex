@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "procurex": {
+      "command": "uv",
+      "args": ["run", "--directory", "${CLAUDE_PROJECT_DIR:-.}", "python", "-m", "procurex.mcp_server"]
+    }
+  }
+}

@@ -39,11 +39,24 @@ The provider and model are set in `.env` (see `.env.example`). The Claude API pr
 (`LLM_PROVIDER=claude`) has **not been tested against the real API**: there is no API budget.
 See [docs/decisions/0004-agent-loop.md](docs/decisions/0004-agent-loop.md).
 
+## Use it from Claude Code (MCP)
+
+The MCP server gives Claude Code three tools: `list_schema`, `run_sql` and `get_anomalies`.
+They go through the same SQL guard and read-only role as the chat. Ollama is not needed.
+
+Set up the database first (see "Run locally"). The repository's [.mcp.json](.mcp.json) already
+registers the server. It holds no secrets; the server reads `.env`.
+
+Run `claude` in the repository root, approve the `procurex` server when asked, check it with `/mcp`,
+then ask for example "Using procurex, which 5 orders look most suspicious, and why?".
+
+Query results are sent to the model that Claude Code uses, which is not local. The data here is synthetic.
+
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard, agent, LLM providers, anomaly detection, REST API |
+| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard, agent, LLM providers, anomaly detection, REST API, MCP server |
 | `dashboard/` | Streamlit chat page; talks to the REST API only |
 | `migrations/` | Alembic migrations: tables, indexes, database roles |
 | `tests/` | Tests; they create and drop their own `procurex_test` database |
