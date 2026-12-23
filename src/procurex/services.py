@@ -31,14 +31,15 @@ MAX_SQL_CHARS = 5_000
 TIMEOUT_MS = 5_000
 
 TABLES = {t.name: t for t in Base.metadata.sorted_tables if t.schema == SCHEMA}
+_LINE_TOTAL = func.sum(POLine.quantity * POLine.unit_price)
 
-# The guard is default deny: anything not listed below is rejected.
+# The guard is default deny: anything not listed here is rejected.
+# Nodes with extra rules are not listed; each has its own visit_ method in _Guard.
 ALLOWED_NODES = set(
-    """SelectStmt ResTarget ColumnRef A_Star A_Const String Integer Float Boolean
-    BitString A_Expr BoolExpr NullTest BooleanTest FuncCall WindowDef SortBy
-    GroupingSet TypeCast TypeName CaseExpr CaseWhen CoalesceExpr MinMaxExpr SubLink
-    RangeVar RangeSubselect JoinExpr Alias WithClause CommonTableExpr A_ArrayExpr
-    RowExpr""".split()  # noqa: SIM905
+    """RawStmt ResTarget ColumnRef A_Star A_Const String Integer Float Boolean BitString
+    A_Expr BoolExpr NullTest BooleanTest WindowDef SortBy GroupingSet TypeCast CaseExpr
+    CaseWhen CoalesceExpr MinMaxExpr SubLink RangeSubselect JoinExpr Alias WithClause
+    A_ArrayExpr RowExpr""".split()  # noqa: SIM905
 )
 # No functions that change settings, touch files or the server, or build huge values.
 ALLOWED_FUNCTIONS = set(
@@ -61,33 +62,48 @@ class SQLNotAllowed(ValueError):
     """The statement did not pass the guard; the message says why."""
 
 
-def _name(parts: tuple, allowed: set[str], kind: str) -> None:
+def _check_name(parts: tuple, allowed: set[str], kind: str) -> None:
+    """A function or type name, bare or qualified with pg_catalog."""
     *schema, name = [part.sval for part in parts]
     if schema not in ([], ["pg_catalog"]) or name not in allowed:
         raise SQLNotAllowed(f"{kind} is not allowed: {'.'.join([*schema, name])}")
 
 
 class _Guard(Visitor):
+    """Check each node; collect tables, which can only be judged after the walk."""
+
     def __init__(self) -> None:
         self.tables: list[tuple[str | None, str]] = []
         self.ctes: set[str] = set()
 
     def visit(self, ancestors, node) -> None:
-        kind = type(node).__name__
-        if kind == "RawStmt":
-            return
-        if kind not in ALLOWED_NODES:
-            raise SQLNotAllowed(f"not allowed in a query: {kind}")
-        if kind == "SelectStmt" and (node.intoClause or node.lockingClause):
+        if type(node).__name__ not in ALLOWED_NODES:
+            raise SQLNotAllowed(f"not allowed in a query: {type(node).__name__}")
+
+    def visit_SelectStmt(self, ancestors, node) -> None:
+        if node.intoClause or node.lockingClause:
             raise SQLNotAllowed("SELECT INTO and row locks are not allowed")
-        if kind == "FuncCall":
-            _name(node.funcname, ALLOWED_FUNCTIONS, "function")
-        elif kind == "TypeName":
-            _name(node.names, ALLOWED_TYPES, "type")
-        elif kind == "CommonTableExpr":
-            self.ctes.add(node.ctename)
-        elif kind == "RangeVar":
-            self.tables.append((node.schemaname, node.relname))
+
+    def visit_FuncCall(self, ancestors, node) -> None:
+        _check_name(node.funcname, ALLOWED_FUNCTIONS, "function")
+
+    def visit_TypeName(self, ancestors, node) -> None:
+        _check_name(node.names, ALLOWED_TYPES, "type")
+
+    def visit_CommonTableExpr(self, ancestors, node) -> None:
+        self.ctes.add(node.ctename)
+
+    def visit_RangeVar(self, ancestors, node) -> None:
+        self.tables.append((node.schemaname, node.relname))
+
+
+def _table_allowed(schema: str | None, table: str, ctes: set[str]) -> bool:
+    if schema:
+        return schema == SCHEMA and table in TABLES
+    # pg_catalog is always searched first, so a CTE name must not excuse a pg_
+    # relation used outside that CTE's scope. Any other unknown name can only
+    # resolve inside our own schema (the role's search_path).
+    return not table.startswith("pg_") and (table in TABLES or table in ctes)
 
 
 def check_sql(sql: str) -> None:
@@ -104,17 +120,8 @@ def check_sql(sql: str) -> None:
     guard = _Guard()
     guard(statements)
     for schema, table in guard.tables:
-        name = f"{schema}.{table}" if schema else table
-        if schema is None:
-            # pg_catalog is always searched first, so a CTE name must not excuse
-            # a pg_ relation used outside that CTE's scope. Any other unknown name
-            # can only resolve inside our own schema (the role's search_path).
-            ok = not table.startswith("pg_") and (
-                table in TABLES or table in guard.ctes
-            )
-        else:
-            ok = schema == SCHEMA and table in TABLES
-        if not ok:
+        if not _table_allowed(schema, table, guard.ctes):
+            name = f"{schema}.{table}" if schema else table
             raise SQLNotAllowed(f"table is not allowed: {name}")
 
 
@@ -170,9 +177,6 @@ def run_query(
     check_sql(sql)
     with _read(engine, timeout_ms) as conn:
         return _result(conn, sql, max_rows)
-
-
-_LINE_TOTAL = func.sum(POLine.quantity * POLine.unit_price)
 
 
 def get_anomalies(
