@@ -1,5 +1,6 @@
 """The SQL guard, the read limits and the service queries."""
 
+import threading
 from datetime import date
 
 import pytest
@@ -101,6 +102,22 @@ def test_guard_allows(sql):
 def test_guard_blocks(sql):
     with pytest.raises(services.SQLNotAllowed):
         services.check_sql(sql)
+
+
+def test_long_sql_cannot_crash_the_parser():
+    too_long = "SELECT 1" + "+1" * services.MAX_SQL_CHARS
+    with pytest.raises(services.SQLNotAllowed, match="longer"):
+        services.check_sql(too_long)
+
+    # The deepest tree that fits, on a small server thread; a crash kills pytest.
+    deepest = "SELECT 1" + "+1" * ((services.MAX_SQL_CHARS - 8) // 2)
+    old = threading.stack_size(1024 * 1024)
+    try:
+        thread = threading.Thread(target=services.check_sql, args=(deepest,))
+        thread.start()
+        thread.join()
+    finally:
+        threading.stack_size(old)
 
 
 @pytest.fixture(scope="module")

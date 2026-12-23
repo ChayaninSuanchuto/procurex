@@ -26,6 +26,8 @@ from procurex.db import (
 )
 
 MAX_ROWS = 500
+# A long, deeply nested statement overflows the parser's stack and kills the process.
+MAX_SQL_CHARS = 5_000
 TIMEOUT_MS = 5_000
 
 TABLES = {t.name: t for t in Base.metadata.sorted_tables if t.schema == SCHEMA}
@@ -90,6 +92,8 @@ class _Guard(Visitor):
 
 def check_sql(sql: str) -> None:
     """Raise SQLNotAllowed unless `sql` is a single SELECT over allowed tables."""
+    if len(sql) > MAX_SQL_CHARS:
+        raise SQLNotAllowed(f"SQL is longer than {MAX_SQL_CHARS} characters")
     try:
         statements = parse_sql(sql)
     except ParseError as error:
