@@ -31,5 +31,15 @@ checked by hand against SQL run as the database owner.
 | What was the total spend per category in 2026? | correct | 1 (wrong join column) | 26 s |
 | เดือนไหนมียอดใช้จ่ายสูงสุด และเป็นเงินเท่าไร | correct | 1 (missing join) | 20 s |
 
+**Prompt change, same day.** The failed queries were all wrong joins, and each one costs an extra model
+call. The prompt now lists foreign keys, one example query and the coded values (country, status).
+
+- First SQL right without a retry: 2 of 5 before, 5 of 5 after (one run each).
+- Two new questions: invoices in March 2025 was right. Spend with Japanese suppliers first returned
+  0 THB (the model searched for 'Japan', the data has 'JP'). With the coded values the filter is right,
+  but the model lists each supplier and adds them up itself instead of in SQL. The sum was right once.
+- Response times are not compared: the machine was swapping (about 10 GB) and output speed moved between
+  7 and 10 tokens per second.
+
 Five easy questions are a smoke test, not an accuracy measure; the eval suite (issue 7 in
 `docs/plan.md`) does that. Anomaly questions have no data until the model in issue 5 writes scores.
