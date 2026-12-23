@@ -9,3 +9,4 @@
 | 2026-12-23 | Issue 4 | Claude Code wrote the agent loop, providers, /chat, chat page and tests | Automated tests with a fake provider, 5 sample questions on the local model checked against SQL; author review pending |
 | 2026-12-23 | Issue 5 | Claude Code wrote the features, rules baseline, Isolation Forest, scoring job and tests | Automated tests; metrics on the held-out period and 5 data seeds; one chat question on the local model; author review pending |
 | 2026-12-23 | Issue 6 | Claude Code wrote the MCP server and tests | Automated tests with an in-memory MCP client; a stdio run calling all 3 tools on the seed 42 data; author review and check from Claude Code pending |
+| 2026-12-23 | Issue 7 | Claude Code wrote the eval cases, scorer, runner and tests | Automated tests; one full run on the local model (12/15), the 3 failures checked against their SQL; author review pending |

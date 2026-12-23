@@ -39,6 +39,19 @@ The provider and model are set in `.env` (see `.env.example`). The Claude API pr
 (`LLM_PROVIDER=claude`) has **not been tested against the real API**: there is no API budget.
 See [docs/decisions/0004-agent-loop.md](docs/decisions/0004-agent-loop.md).
 
+## Eval
+
+15 questions in Thai and English against the local model, including one prompt-injection case. Needs
+the database container and Ollama. It takes several minutes and uses its own database.
+
+```bash
+uv run python -m evals.run
+uv run python -m evals.run --only japan-spend   # some cases; prints, does not save
+```
+
+Latest results: [evals/results.md](evals/results.md). How answers are scored, and what that misses:
+[docs/decisions/0007-eval-suite.md](docs/decisions/0007-eval-suite.md).
+
 ## Use it from Claude Code (MCP)
 
 The MCP server gives Claude Code three tools: `list_schema`, `run_sql` and `get_anomalies`.
@@ -57,6 +70,7 @@ Query results are sent to the model that Claude Code uses, which is not local. T
 | Path | Contents |
 |---|---|
 | `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard, agent, LLM providers, anomaly detection, REST API, MCP server |
+| `evals/` | Eval suite for the agent, with the latest results |
 | `dashboard/` | Streamlit chat page; talks to the REST API only |
 | `migrations/` | Alembic migrations: tables, indexes, database roles |
 | `tests/` | Tests; they create and drop their own `procurex_test` database |
