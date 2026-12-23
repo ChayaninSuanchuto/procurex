@@ -163,11 +163,16 @@ def _result(conn: Connection, statement, max_rows: int) -> QueryResult:
 
 
 def list_schema() -> dict[str, list[dict[str, str]]]:
-    """The tables a query may use, from the models."""
-    return {
-        name: [{"name": c.name, "type": str(c.type)} for c in table.columns]
-        for name, table in TABLES.items()
-    }
+    """The tables a query may use, from the models, with their foreign keys."""
+    schema = {}
+    for name, table in TABLES.items():
+        schema[name] = []
+        for column in table.columns:
+            described = {"name": column.name, "type": str(column.type)}
+            for key in column.foreign_keys:
+                described["references"] = f"{key.column.table.name}.{key.column.name}"
+            schema[name].append(described)
+    return schema
 
 
 def run_query(

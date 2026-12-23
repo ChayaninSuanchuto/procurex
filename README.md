@@ -16,11 +16,34 @@ uv run python -m procurex.data --seed 42   # replaces all data
 uv run pytest
 ```
 
+## Chat
+
+Needs [Ollama](https://ollama.com) running and the model pulled (6.6 GB):
+
+```bash
+ollama pull qwen3.5:9b-q4_K_M
+```
+
+```bash
+uv run uvicorn procurex.api:app
+```
+
+In a second terminal:
+
+```bash
+uv run streamlit run dashboard/app.py
+```
+
+The provider and model are set in `.env` (see `.env.example`). The Claude API provider
+(`LLM_PROVIDER=claude`) has **not been tested against the real API**: there is no API budget.
+See [docs/decisions/0004-agent-loop.md](docs/decisions/0004-agent-loop.md).
+
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard |
+| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard, agent, LLM providers, REST API |
+| `dashboard/` | Streamlit chat page; talks to the REST API only |
 | `migrations/` | Alembic migrations: tables, indexes, database roles |
 | `tests/` | Tests; they create and drop their own `procurex_test` database |
 | `docs/` | Plan, decision records, AI usage log |
