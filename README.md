@@ -20,7 +20,7 @@ uv run pytest
 
 | Path | Contents |
 |---|---|
-| `src/procurex/` | Application code: settings, database models, data generator and loader |
+| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard |
 | `migrations/` | Alembic migrations: tables, indexes, database roles |
 | `tests/` | Tests; they create and drop their own `procurex_test` database |
 | `docs/` | Plan, decision records, AI usage log |
@@ -39,6 +39,7 @@ See [docs/decisions/0002-synthetic-data.md](docs/decisions/0002-synthetic-data.m
 | `procurex_agent` | `READONLY_DATABASE_URL` | API, agent, MCP server | `SELECT` on schema `procurement` only |
 
 See [docs/decisions/0001-read-only-role.md](docs/decisions/0001-read-only-role.md).
+SQL written by the agent also passes a guard: [docs/decisions/0003-sql-guard.md](docs/decisions/0003-sql-guard.md).
 
 ## Troubleshooting
 

@@ -5,3 +5,4 @@
 | 2026-12-23 | Planning | Drafted the plan and scope with Claude Code | Author reviewed |
 | 2026-12-23 | Issue 1 | Claude Code wrote the scaffold, schema, role, tests and CI | Automated tests; author reviewed before commit |
 | 2026-12-23 | Issue 2 | Claude Code wrote the data generator, cleaning, loader and tests | Automated tests and a real load into local Postgres; author review pending |
+| 2026-12-23 | Issue 3 | Claude Code wrote the service layer, SQL guard and tests | Automated tests against local Postgres; author review pending |
