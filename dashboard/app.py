@@ -24,6 +24,19 @@ def ask(question: str) -> dict:
     return response.json()
 
 
+def show_query(query: dict) -> None:
+    if query["sql"]:
+        st.code(query["sql"], language="sql")
+    if query["error"]:
+        st.error(query["error"])
+        return
+    st.dataframe([dict(zip(query["columns"], row)) for row in query["rows"]])
+    if query["truncated"]:
+        st.caption("Only the first rows are shown.")
+    if query["note"]:
+        st.caption(query["note"])
+
+
 def show(turn: dict) -> None:
     with st.chat_message("user"):
         st.text(turn["question"])
@@ -32,18 +45,7 @@ def show(turn: dict) -> None:
         st.markdown(turn["answer"].replace("![", "["))
         for query in turn["queries"]:
             with st.expander(query["tool"], expanded=True):
-                if query["sql"]:
-                    st.code(query["sql"], language="sql")
-                if "error" in query:
-                    st.error(query["error"])
-                    continue
-                st.dataframe(
-                    [dict(zip(query["columns"], row)) for row in query["rows"]]
-                )
-                if query["truncated"]:
-                    st.caption("Only the first rows are shown.")
-                if "note" in query:
-                    st.caption(query["note"])
+                show_query(query)
 
 
 st.title("ProcureX")

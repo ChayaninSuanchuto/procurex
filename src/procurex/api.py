@@ -18,7 +18,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     answer: str
-    queries: list[dict]
+    queries: list[agent.ToolRun]
 
 
 @lru_cache
@@ -36,4 +36,4 @@ def chat(
         answer = agent.ask(provider, engine, request.question)
     except agent.ProviderError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
-    return ChatResponse(answer=answer.text, queries=answer.queries)
+    return ChatResponse(answer=answer.text, queries=answer.tool_runs)

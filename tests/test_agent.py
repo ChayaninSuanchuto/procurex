@@ -2,6 +2,7 @@
 
 import json
 
+import httpx
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
@@ -45,9 +46,13 @@ def test_runs_sql_and_returns_the_result_to_the_model(engine):
     provider = FakeProvider(calls(sql="SELECT 1.50 AS n"), DONE)
     answer = agent.ask(provider, engine, "q")
     assert answer.text == "done"
-    assert answer.queries[0]["sql"] == "SELECT 1.50 AS n"
-    assert answer.queries[0]["rows"] == [["1.50"]]
-    assert json.loads(provider.seen[1][-1]["content"]) == answer.queries[0]
+    assert answer.tool_runs[0].sql == "SELECT 1.50 AS n"
+    sent = json.loads(provider.seen[1][-1]["content"])
+    assert sent == {"columns": ["n"], "rows": [["1.50"]], "truncated": False}
+
+
+def test_the_prompt_tells_the_model_how_to_join():
+    assert "po_id INTEGER -> purchase_orders.id" in agent.system_prompt()
 
 
 @pytest.mark.parametrize(
@@ -63,18 +68,18 @@ def test_runs_sql_and_returns_the_result_to_the_model(engine):
 def test_bad_calls_go_back_to_the_model_as_errors(engine, reply, message):
     answer = agent.ask(FakeProvider(reply, DONE), engine, "q")
     assert answer.text == "done"
-    assert message in answer.queries[0]["error"]
+    assert message in answer.tool_runs[0].error
 
 
 def test_no_anomaly_scores_is_said_out_loud(engine):
     answer = agent.ask(FakeProvider(calls("get_anomalies"), DONE), engine, "q")
-    assert "may not have been computed" in answer.queries[0]["note"]
+    assert "may not have been computed" in answer.tool_runs[0].note
 
 
 def test_tool_rounds_are_capped(engine):
     provider = FakeProvider(calls(sql="SELECT 1"))
     answer = agent.ask(provider, engine, "q")
-    assert len(answer.queries) == agent.MAX_TOOL_ROUNDS
+    assert len(answer.tool_runs) == agent.MAX_TOOL_ROUNDS
     assert len(provider.seen) == agent.MAX_TOOL_ROUNDS + 1
     assert "could not finish" in answer.text
 
@@ -91,10 +96,11 @@ def use(provider) -> None:
 
 
 def test_chat_endpoint(client):
-    use(FakeProvider(calls(sql="SELECT 1 AS n"), DONE))
+    use(FakeProvider(calls(sql="SELECT 1.50 AS n"), DONE))
     body = client.post("/chat", json={"question": "q"}).json()
     assert body["answer"] == "done"
-    assert body["queries"][0]["sql"] == "SELECT 1 AS n"
+    assert body["queries"][0]["sql"] == "SELECT 1.50 AS n"
+    assert body["queries"][0]["rows"] == [["1.50"]]
     assert client.post("/chat", json={"question": ""}).status_code == 422
 
 
@@ -104,3 +110,13 @@ def test_chat_reports_an_unreachable_llm(client):
     response = client.post("/chat", json={"question": "q"})
     assert response.status_code == 502
     assert "Ollama" in response.json()["detail"]
+
+
+def test_an_ollama_timeout_is_a_provider_error(monkeypatch):
+    def too_slow(**kwargs):
+        raise httpx.ReadTimeout("too slow")
+
+    provider = providers.OllamaProvider("none")
+    monkeypatch.setattr(provider.client, "chat", too_slow)
+    with pytest.raises(agent.ProviderError, match="too slow"):
+        provider.chat("", [], [])
