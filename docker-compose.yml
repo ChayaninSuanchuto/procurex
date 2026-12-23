@@ -1,5 +1,10 @@
 name: procurex
 
+# Ports are published on 127.0.0.1 only: the API has no authentication.
+x-database-urls:
+  owner: &owner_url postgresql+psycopg://procurex:${POSTGRES_PASSWORD}@db:5432/procurex
+  readonly: &readonly_url postgresql+psycopg://procurex_agent:${AGENT_DB_PASSWORD:-readonly_dev_password}@db:5432/procurex
+
 services:
   db:
     image: postgres:19-alpine
@@ -8,13 +13,66 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: procurex
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "procurex", "-d", "procurex"]
+      # -h: the temporary server used during first start listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "procurex", "-d", "procurex"]
       interval: 2s
       retries: 30
+
+  # Runs once per `up`: migrate, reload the synthetic data (seed 42), score it.
+  init:
+    image: procurex-app
+    build: .
+    command: sh -c "alembic upgrade head && python -m procurex.data --seed 42 && python -m procurex.ml"
+    environment:
+      OWNER_DATABASE_URL: *owner_url
+      READONLY_DATABASE_URL: *readonly_url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: procurex-app
+    command: uvicorn procurex.api:app --host 0.0.0.0 --port 8000
+    environment:
+      READONLY_DATABASE_URL: *readonly_url
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b-q4_K_M}
+      # Ollama runs on the host, where it can use the GPU.
+      OLLAMA_HOST: ${OLLAMA_DOCKER_HOST:-http://host.docker.internal:11434}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-6}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
+      interval: 3s
+      retries: 20
+
+  dashboard:
+    image: procurex-app
+    command: >
+      streamlit run dashboard/app.py --server.address=0.0.0.0 --server.headless=true
+      --browser.gatherUsageStats=false
+    environment:
+      PROCUREX_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 3s
+      retries: 20
 
 volumes:
   pgdata:
