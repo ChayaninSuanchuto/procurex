@@ -140,6 +140,9 @@ Facts:
 - Names in the data are in English, for example departments 'IT', 'HR', 'Finance'.
 - suppliers.country is a two-letter code: 'TH', 'CN', 'JP' or 'SG'.
 - purchase_orders.status is 'approved', 'received' or 'closed'.
+- For suspicious or anomalous orders use get_anomalies and give its reasons. A flag
+  means "worth checking", not proven fraud.
+- anomaly_scores.is_flagged marks every flagged order; count it for totals.
 
 Example, spend per department:
 SELECT d.name, sum(l.quantity * l.unit_price) AS spend

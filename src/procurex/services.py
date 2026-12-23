@@ -187,7 +187,8 @@ def run_query(
 def get_anomalies(
     engine: Engine, limit: int = 50, model_version: str | None = None
 ) -> QueryResult:
-    """Flagged purchase orders, highest score first."""
+    """Flagged purchase orders, highest score first; truncated if more are flagged."""
+    limit = max(0, min(limit, MAX_ROWS))
     # shortcut: "latest" is the highest version string; record a creation time
     # if versions stop sorting that way.
     version = (
@@ -213,10 +214,10 @@ def get_anomalies(
         .join(Department)
         .where(AnomalyScore.is_flagged, AnomalyScore.model_version == version)
         .order_by(AnomalyScore.score.desc(), PurchaseOrder.id)
-        .limit(max(0, min(limit, MAX_ROWS)))
+        .limit(limit + 1)
     )
     with _read(engine) as conn:
-        return _result(conn, statement, MAX_ROWS)
+        return _result(conn, statement, limit)
 
 
 def spend(

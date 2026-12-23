@@ -7,3 +7,4 @@
 | 2026-12-23 | Issue 2 | Claude Code wrote the data generator, cleaning, loader and tests | Automated tests and a real load into local Postgres; author review pending |
 | 2026-12-23 | Issue 3 | Claude Code wrote the service layer, SQL guard and tests | Automated tests against local Postgres; author review pending |
 | 2026-12-23 | Issue 4 | Claude Code wrote the agent loop, providers, /chat, chat page and tests | Automated tests with a fake provider, 5 sample questions on the local model checked against SQL; author review pending |
+| 2026-12-23 | Issue 5 | Claude Code wrote the features, rules baseline, Isolation Forest, scoring job and tests | Automated tests; metrics on the held-out period and 5 data seeds; one chat question on the local model; author review pending |
