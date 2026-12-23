@@ -13,6 +13,7 @@ docker compose up -d --wait
 uv sync
 uv run alembic upgrade head
 uv run python -m procurex.data --seed 42   # replaces all data
+uv run python -m procurex.ml              # scores orders for anomalies; rerun after a reload
 uv run pytest
 ```
 
@@ -42,7 +43,7 @@ See [docs/decisions/0004-agent-loop.md](docs/decisions/0004-agent-loop.md).
 
 | Path | Contents |
 |---|---|
-| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard, agent, LLM providers, REST API |
+| `src/procurex/` | Application code: settings, database models, data generator and loader, services and SQL guard, agent, LLM providers, anomaly detection, REST API |
 | `dashboard/` | Streamlit chat page; talks to the REST API only |
 | `migrations/` | Alembic migrations: tables, indexes, database roles |
 | `tests/` | Tests; they create and drop their own `procurex_test` database |
@@ -53,6 +54,13 @@ See [docs/decisions/0004-agent-loop.md](docs/decisions/0004-agent-loop.md).
 About 10,000 synthetic purchase orders over 24 months, about 3% of them anomalous. The generator also
 injects dirty rows; the loader prints what it fixed or rejected and why.
 See [docs/decisions/0002-synthetic-data.md](docs/decisions/0002-synthetic-data.md).
+
+## Anomaly detection
+
+Rules and an Isolation Forest, fitted on the first 18 months and measured on the last 6. On this
+synthetic data the rules win, because they mirror how the anomalies were generated; an order is
+flagged if either fires. Numbers and limitations:
+[docs/decisions/0005-anomaly-detection.md](docs/decisions/0005-anomaly-detection.md).
 
 ## Database roles
 
